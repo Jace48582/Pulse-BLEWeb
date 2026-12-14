@@ -1,0 +1,68 @@
+/index.html
+  Cache-Control: no-cache, must-revalidate
+
+/
+  Cache-Control: no-cache, must-revalidate
+
+/sw.js
+  Cache-Control: no-cache, no-store, must-revalidate
+  Service-Worker-Allowed: /
+
+/site-light.webmanifest
+  Content-Type: application/manifest+json; charset=utf-8
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/site-dark.webmanifest
+  Content-Type: application/manifest+json; charset=utf-8
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/favicon-light.svg
+  Content-Type: image/svg+xml; charset=utf-8
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/favicon-dark.svg
+  Content-Type: image/svg+xml; charset=utf-8
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/favicon-light-16.png
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/favicon-dark-16.png
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/favicon-light-32.png
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/favicon-dark-32.png
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/favicon-light-48.png
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/favicon-dark-48.png
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/favicon.ico
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/apple-touch-icon-light.png
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/apple-touch-icon-dark.png
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/icon-light-192.png
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/icon-dark-192.png
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/icon-light-512.png
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/icon-dark-512.png
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/safari-pinned-tab.svg
+  Content-Type: image/svg+xml; charset=utf-8
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800

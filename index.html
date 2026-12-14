@@ -1,0 +1,1043 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Pulse BLEWeb</title>
+    <!-- Conventional fallback plus theme-aware transparent icon assets. -->
+    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" type="image/x-icon">
+    <link rel="shortcut icon" href="/favicon.ico" type="image/x-icon">
+    <script>
+        (() => {
+            const darkMode = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+            const links = {};
+
+            const setLink = (id, rel, href, attributes = {}) => {
+                let link = links[id] || document.getElementById(id);
+                if (!link) {
+                    link = document.createElement('link');
+                    link.id = id;
+                    link.rel = rel;
+                    document.head.appendChild(link);
+                }
+                link.href = href;
+                Object.entries(attributes).forEach(([name, value]) => link.setAttribute(name, value));
+                links[id] = link;
+            };
+
+            const applyThemeIcons = () => {
+                const theme = darkMode && darkMode.matches ? 'dark' : 'light';
+                setLink('theme-favicon-svg', 'icon', `/favicon-${theme}.svg`, { type: 'image/svg+xml', sizes: 'any' });
+                [16, 32, 48].forEach((size) => {
+                    setLink(`theme-favicon-${size}`, 'icon', `/favicon-${theme}-${size}.png`, { type: 'image/png', sizes: `${size}x${size}` });
+                });
+                setLink('theme-apple-touch-icon', 'apple-touch-icon', `/apple-touch-icon-${theme}.png`, { sizes: '180x180' });
+                setLink('theme-manifest', 'manifest', `/site-${theme}.webmanifest`);
+            };
+
+            applyThemeIcons();
+            if (darkMode) {
+                if (darkMode.addEventListener) darkMode.addEventListener('change', applyThemeIcons);
+                else if (darkMode.addListener) darkMode.addListener(applyThemeIcons);
+            }
+        })();
+    </script>
+    <noscript>
+        <link rel="icon" href="/favicon-light.svg" type="image/svg+xml" sizes="any">
+        <link rel="apple-touch-icon" href="/apple-touch-icon-light.png" sizes="180x180">
+        <link rel="manifest" href="/site-light.webmanifest">
+    </noscript>
+    <link rel="mask-icon" href="/safari-pinned-tab.svg" color="#3b82f6">
+    <meta name="theme-color" content="#f3f4f6" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#111827" media="(prefers-color-scheme: dark)">
+    <style>
+        /* Base Theme Variables */
+        :root {
+            --bg-color: #f3f4f6;
+            --panel-bg: #ffffff;
+            --text-main: #1f2937;
+            --text-muted: #6b7280;
+            --primary: #3b82f6;
+            --primary-hover: #2563eb;
+            --danger: #ef4444;
+            --danger-hover: #dc2626;
+            --success: #10b981;
+            --border: #e5e7eb;
+            --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+
+        /* Dark Mode overrides */
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg-color: #111827;
+                --panel-bg: #1f2937;
+                --text-main: #f9fafb;
+                --text-muted: #9ca3af;
+                --border: #374151;
+                --primary: #3b82f6;
+                --primary-hover: #60a5fa;
+                --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.4);
+            }
+        }
+
+        /* Reset & Layout */
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+        }
+
+        button {
+            touch-action: manipulation;
+            font-family: inherit;
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 480px;
+            background-color: var(--panel-bg);
+            min-height: 100vh;
+            box-shadow: var(--shadow);
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Header */
+        header {
+            padding: 24px 20px;
+            text-align: center;
+            border-bottom: 1px solid var(--border);
+        }
+
+        header h2 {
+            margin: 0 0 8px 0;
+            font-size: 1.5rem;
+            font-weight: 700;
+            letter-spacing: -0.025em;
+            color: var(--text-main);
+        }
+
+        .connection-status {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background-color: var(--danger);
+            margin-right: 8px;
+            transition: background-color 0.3s ease;
+        }
+
+        .status-indicator.connected {
+            background-color: var(--success);
+        }
+
+        /* Content & Cards */
+        .content {
+            padding: 24px 20px;
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .controls-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .controls-panel.hidden {
+            display: none !important;
+        }
+
+        .card {
+            background-color: var(--bg-color);
+            border-radius: 16px;
+            padding: 20px;
+            border: 1px solid var(--border);
+        }
+
+        .card.timer-card {
+            padding-top: 10px;
+        }
+
+        /* Timer Display */
+        .timer-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 10px 0 24px 0;
+            gap: 12px;
+        }
+
+        .timer-display {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 4.5rem;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            color: var(--text-main);
+            line-height: 1;
+            flex: 1;
+        }
+
+        .timer-mins, .timer-secs {
+            flex: 1;
+            display: flex;
+        }
+
+        .timer-mins { justify-content: flex-end; }
+        .timer-secs { justify-content: flex-start; }
+
+        .timer-colon {
+            margin: 0 4px;
+            transform: translateY(-8%);
+        }
+
+        /* Edit Time Buttons */
+        .time-edit-btn {
+            background-color: var(--panel-bg);
+            color: var(--text-main);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 10px 14px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s, transform 0.1s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            user-select: none;
+            flex-shrink: 0;
+        }
+
+        .time-edit-btn:hover:not(:disabled) { background-color: var(--bg-color); }
+        .time-edit-btn:active:not(:disabled) { transform: scale(0.96); }
+
+        /* General Buttons */
+        .btn {
+            border: none;
+            border-radius: 12px;
+            padding: 16px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            width: 100%;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .btn-large {
+            padding: 22px;
+            font-size: 1.3rem;
+        }
+
+        .btn-primary { background-color: var(--primary); color: white; }
+        .btn-primary:hover:not(:disabled) { background-color: var(--primary-hover); }
+
+        .btn-danger { background-color: var(--danger); color: white; }
+        .btn-danger:hover:not(:disabled) { background-color: var(--danger-hover); }
+
+        .btn-secondary {
+            background-color: transparent;
+            border: 1px solid var(--border);
+            color: var(--text-main);
+        }
+        .btn-secondary:hover:not(:disabled) { background-color: var(--bg-color); }
+
+        .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+        /* Settings Typography */
+        .settings-group { margin-bottom: 16px; }
+        .settings-group:last-child { margin-bottom: 0; }
+
+        .settings-group label {
+            display: block;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            margin-bottom: 10px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            text-align: left;
+        }
+
+        .settings-group label.center-label {
+            text-align: center;
+        }
+
+        /* Segmented Controls (Sides, LED) */
+        .segmented-control {
+            display: flex;
+            background: var(--border);
+            border-radius: 10px;
+            padding: 4px;
+            gap: 4px;
+        }
+
+        .segmented-control button {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            padding: 10px 4px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.95rem;
+            transition: all 0.2s;
+        }
+
+        .segmented-control button.active {
+            background: var(--panel-bg);
+            color: var(--text-main);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Preset Grid */
+        .preset-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 4px;
+        }
+
+        .preset-grid button {
+            flex: none;
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            padding: 12px 8px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.95rem;
+            transition: all 0.2s;
+        }
+
+        .preset-grid button.active {
+            background: var(--primary);
+            color: white;
+            box-shadow: none;
+        }
+
+        /* Intensity Control */
+        .intensity-control {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+        }
+
+        .icon-btn {
+            width: 48px;
+            height: 48px;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            background: var(--panel-bg);
+            color: var(--text-main);
+            font-size: 1.6rem;
+            font-weight: 400;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.2s, transform 0.1s;
+            padding: 0;
+            line-height: 1;
+            user-select: none;
+        }
+
+        .icon-btn:hover:not(:disabled) { background-color: var(--bg-color); }
+        .icon-btn:active:not(:disabled) { transform: scale(0.96); }
+
+        .intensity-value {
+            font-size: 3rem;
+            font-weight: 700;
+            width: 60px;
+            text-align: center;
+            line-height: 1;
+            color: var(--text-main);
+        }
+
+        /* Device Info Footer */
+        .device-info {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            padding: 16px 0 0 0;
+            border-top: 1px solid var(--border);
+            margin-top: auto;
+            font-weight: 500;
+        }
+
+        .info-item { 
+            display: flex; 
+            gap: 4px; 
+            align-items: center;
+        }
+        
+        .info-label { 
+            color: var(--text-muted); 
+            font-weight: 500; 
+        }
+        
+        .info-value { 
+            color: var(--text-main); 
+            font-weight: 600; 
+        }
+
+        /* Utility specific text colors */
+        .text-success { color: var(--success) !important; }
+        .text-danger { color: var(--danger) !important; }
+
+        /* Toast Notifications */
+        .toast {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--text-main);
+            color: var(--panel-bg);
+            padding: 14px 24px;
+            border-radius: 10px;
+            font-size: 0.95rem;
+            font-weight: 500;
+            z-index: 1000;
+            transition: opacity 0.3s, transform 0.3s;
+            pointer-events: none;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            white-space: nowrap;
+        }
+
+        .toast.hidden {
+            opacity: 0;
+            transform: translate(-50%, 10px);
+        }
+
+        /* Mobile specific adjustments */
+        @media (max-width: 480px) {
+            .app-container { box-shadow: none; }
+            body { background-color: var(--panel-bg); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <header>
+        <h2>Pulse BLEWeb</h2>
+        <div class="connection-status">
+            <span class="status-indicator" id="statusDot"></span>
+            <span id="statusText">Disconnected</span>
+        </div>
+    </header>
+
+    <div class="content">
+        <button id="connectBtn" class="btn btn-primary" onclick="toggleConnection()">Connect Device</button>
+
+        <div id="controlsPanel" class="controls-panel hidden">
+
+            <!-- Timer and Presets -->
+            <div class="card timer-card">
+                <div class="timer-container">
+                    <button class="time-edit-btn" onclick="changeTime(-60)" title="Subtract 1 Minute">&minus; 1m</button>
+                    
+                    <div class="timer-display" id="timerDisplay">
+                        <div class="timer-mins" id="timerMins">10</div>
+                        <div class="timer-colon">:</div>
+                        <div class="timer-secs" id="timerSecs">00</div>
+                    </div>
+                    
+                    <button class="time-edit-btn" onclick="changeTime(60)" title="Add 1 Minute">+ 1m</button>
+                </div>
+                
+                <div class="settings-group">
+                    <div class="segmented-control preset-grid">
+                        <button class="preset-btn" onclick="selectPreset(4, this, 'Stress')">Stress (4m)</button>
+                        <button class="preset-btn" onclick="selectPreset(6, this, 'Anxiety')">Anxiety (6m)</button>
+                        <button class="preset-btn active" onclick="selectPreset(10, this, 'Sleep')">Sleep (10m)</button>
+                        <button class="preset-btn" onclick="selectPreset(20, this, 'Pain')">Pain (20m)</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stimulation Intensity -->
+            <div class="card">
+                <div class="settings-group">
+                    <label class="center-label">Stimulation Intensity</label>
+                    <div class="intensity-control">
+                        <button class="icon-btn" onclick="changeIntensity(-1)">&minus;</button>
+                        <div class="intensity-value" id="intensityValue">5</div>
+                        <button class="icon-btn" onclick="changeIntensity(1)">+</button>
+                    </div>
+                </div>
+            </div>
+
+            <button id="startStopBtn" class="btn btn-primary btn-large" onclick="toggleSession()">Start Session</button>
+
+            <!-- Hardware Settings -->
+            <div class="card">
+                <div class="settings-group">
+                    <label>Stimulation Side</label>
+                    <div class="segmented-control">
+                        <button class="side-btn" onclick="setSide('A', this)">Left</button>
+                        <button class="side-btn active" onclick="setSide('D', this)">Both</button>
+                        <button class="side-btn" onclick="setSide('C', this)">Right</button>
+                    </div>
+                </div>
+
+                <div class="settings-group">
+                    <label>LED Brightness</label>
+                    <div class="segmented-control">
+                        <button class="led-btn" onclick="setLed('E', this)">Low</button>
+                        <button class="led-btn active" onclick="setLed('F', this)">Medium</button>
+                        <button class="led-btn" onclick="setLed('G', this)">High</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Device Information -->
+            <div class="device-info">
+                <div class="info-item">
+                    <span class="info-label">Batt:</span>
+                    <span id="batteryStatus" class="info-value">--%</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">Chg:</span>
+                    <span id="chargingStatus" class="info-value">Unknown</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">FW:</span>
+                    <span id="fwInfo" class="info-value">--</span>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script>
+    /**
+     * BLE Service & Protocol Configuration
+     */
+    const SERVICE_UUID = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+    const RX_UUID      = '6e400002-b5a3-f393-e0a9-e50e24dcca9e'; // Device Write (Host -> Device)
+    const TX_UUID      = '6e400003-b5a3-f393-e0a9-e50e24dcca9e'; // Device Read (Device -> Host)
+
+    /**
+     * Application State
+     */
+    let device, server, service, rxCharacteristic, txCharacteristic;
+    let isConnected = false;
+    let isConnecting = false;
+    let isSessionActive = false;
+    let isSequenceRunning = false;
+
+    let intensity = 5;
+    let side = 'D'; 
+    let led = 'F';
+
+    let timeLeft = 10 * 60; 
+    let sessionEndTime = 0;
+    let sessionTimerInterval = null;
+    let statusPollingInterval = null;
+    let toastTimeout = null;
+    
+    let incomingBuffer = ""; 
+
+    /**
+     * Boot Initialization
+     */
+    window.onload = () => {
+        updateUI();
+        selectPreset(10, document.querySelectorAll('.preset-btn')[2], 'Sleep');
+        
+        if (!navigator.bluetooth) {
+            showToast("Web Bluetooth is not supported by your browser. Please use Chrome/Edge.", 5000);
+        }
+
+        // Initialize offline caching service worker
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(err => console.error('ServiceWorker registration failed:', err));
+        }
+    };
+
+    /**
+     * Device Connection Lifecycle
+     */
+    async function toggleConnection() {
+        if (isConnected) {
+            if (device && device.gatt.connected) {
+                device.gatt.disconnect();
+            } else {
+                onDisconnected(); 
+            }
+            return;
+        }
+
+        if (isConnecting) return;
+        isConnecting = true;
+        updateUI();
+
+        try {
+            if (!navigator.bluetooth) throw new Error("Bluetooth API unavailable");
+
+            device = await navigator.bluetooth.requestDevice({
+                // Must match the name prefix the device advertises over BLE, otherwise it won't appear in the chooser
+                filters: [{ namePrefix: 'Pulsetto' }],
+                optionalServices: [SERVICE_UUID]
+            });
+
+            device.addEventListener('gattserverdisconnected', onDisconnected);
+
+            server = await device.gatt.connect();
+            service = await server.getPrimaryService(SERVICE_UUID);
+            rxCharacteristic = await service.getCharacteristic(RX_UUID);
+            txCharacteristic = await service.getCharacteristic(TX_UUID);
+
+            await txCharacteristic.startNotifications();
+            txCharacteristic.addEventListener('characteristicvaluechanged', handleNotifications);
+
+            isConnected = true;
+            showToast("Connected to Pulsetto");
+
+            // Execute initial state queries with sequence delays to prevent dropping packets
+            await sendCommand('v\n', false);
+            await delay(150);
+            await sendCommand('i\n', false);
+            await delay(150);
+            await sendCommand('Q\n', false);
+            await delay(150);
+            await sendCommand('u\n', false);
+
+            startStatusPolling();
+        } catch (error) {
+            console.error("Connection Process:", error);
+            if (error.code !== 8) { 
+                showToast("Connection failed: " + error.message, 4000);
+            }
+        } finally {
+            isConnecting = false;
+            updateUI();
+        }
+    }
+
+    function onDisconnected() {
+        isConnected = false;
+        isSessionActive = false;
+        isSequenceRunning = false;
+        incomingBuffer = ""; 
+        stopTimer();
+        
+        if (statusPollingInterval) clearInterval(statusPollingInterval);
+        
+        resetDeviceStateUI();
+        updateUI();
+        showToast("Device disconnected.");
+    }
+
+    /**
+     * BLE Data Transmission & Parsing
+     */
+    async function sendCommand(cmd, withResponse = false) {
+        if (!rxCharacteristic) return;
+        const data = new TextEncoder().encode(cmd);
+        
+        try {
+            if (withResponse && typeof rxCharacteristic.writeValueWithResponse === 'function') {
+                await rxCharacteristic.writeValueWithResponse(data);
+            } else if (!withResponse && typeof rxCharacteristic.writeValueWithoutResponse === 'function') {
+                await rxCharacteristic.writeValueWithoutResponse(data);
+            } else {
+                // Fallback implementation for browsers that enforce a generic writeValue mapping
+                await rxCharacteristic.writeValue(data);
+            }
+        } catch (e) {
+            console.error(`Command Write Failure [${cmd.replace('\n', '\\n')}]:`, e);
+        }
+    }
+
+    function handleNotifications(event) {
+        const value = event.target.value;
+        const decoder = new TextDecoder('utf-8');
+        incomingBuffer += decoder.decode(value);
+
+        // Security limits on buffer sizing to prevent memory exhaustion on malformed streams
+        if (incomingBuffer.length > 1024) {
+            incomingBuffer = incomingBuffer.substring(incomingBuffer.length - 256);
+        }
+
+        // Process binary charging payloads bypassing standard newline delimitation
+        const chargeRegex = /u\x01([01])/;
+        const chargeMatch = incomingBuffer.match(chargeRegex);
+        if (chargeMatch) {
+            updateChargingStatus(chargeMatch[1] === '1');
+            incomingBuffer = incomingBuffer.replace(chargeRegex, '');
+        }
+
+        // Process direct voltage readings
+        const battRegex = /Batt:([\d.]+)/;
+        const battMatch = incomingBuffer.match(battRegex);
+        if (battMatch) {
+            updateBatteryFromVoltage(parseFloat(battMatch[1]));
+            incomingBuffer = incomingBuffer.replace(battRegex, '');
+        }
+
+        // Process standard newline-terminated packets
+        let newlineIndex;
+        while ((newlineIndex = incomingBuffer.indexOf('\n')) !== -1) {
+            const line = incomingBuffer.substring(0, newlineIndex).trim();
+            incomingBuffer = incomingBuffer.substring(newlineIndex + 1);
+
+            if (line) parseBleLine(line);
+        }
+    }
+
+    function parseBleLine(line) {
+        if (line.startsWith('Batt:')) {
+            const voltage = parseFloat(line.substring(5));
+            updateBatteryFromVoltage(voltage);
+            return;
+        } 
+        
+        if (line.startsWith('fw:')) {
+            document.getElementById('fwInfo').innerText = line.substring(3).trim();
+            return;
+        }
+
+        if (/^charging$/i.test(line) || line === '1') {
+            updateChargingStatus(true);
+            return;
+        }
+        if (/^not charging$/i.test(line) || line === '0') {
+            updateChargingStatus(false);
+            return;
+        }
+    }
+
+    function updateBatteryFromVoltage(voltage) {
+        if (isNaN(voltage) || voltage <= 0) return;
+        
+        // Voltage translation uses documented linear mapping: 3.5V (0%) -> 3.9V (100%)
+        const pct = Math.max(0, Math.min(100, Math.round((voltage - 3.5) / 0.4 * 100)));
+        
+        const batteryEl = document.getElementById('batteryStatus');
+        batteryEl.innerText = `${pct}% (${voltage.toFixed(2)}V)`;
+        
+        batteryEl.classList.remove('text-danger');
+        if (pct <= 20) {
+            batteryEl.classList.add('text-danger');
+        }
+    }
+
+    function updateChargingStatus(isCharging) {
+        const el = document.getElementById('chargingStatus');
+        el.innerText = isCharging ? 'Charging ⚡' : 'Not Charging';
+        
+        el.classList.remove('text-success');
+        if (isCharging) {
+            el.classList.add('text-success');
+        }
+    }
+
+    function startStatusPolling() {
+        if (statusPollingInterval) clearInterval(statusPollingInterval);
+        statusPollingInterval = setInterval(async () => {
+            if (isConnected) {
+                await sendCommand('u\n', false);
+                await delay(150);
+                await sendCommand('Q\n', false);
+            }
+        }, 3000); 
+    }
+
+    /**
+     * Session Operations & Control Flow
+     */
+    const delay = ms => new Promise(res => setTimeout(res, ms));
+
+    async function toggleSession() {
+        if (!isConnected || isSequenceRunning) return;
+        
+        if (isSessionActive) {
+            await stopSession();
+        } else {
+            if (timeLeft <= 0) {
+                selectPreset(10, document.querySelectorAll('.preset-btn')[2], 'Sleep');
+            }
+            await startSession();
+        }
+    }
+
+    async function startSession() {
+        isSequenceRunning = true;
+        updateUI(); 
+        
+        try {
+            // Initiate device wake/start sequence
+            await sendCommand('+\n', true);
+            await delay(100);
+            await sendCommand('-\n', true);
+            await delay(250);
+            await sendCommand('0\n', false);
+            await delay(450);
+            await sendCommand('5\n', false);
+            await delay(450);
+            await sendCommand('0\n', false);
+            await delay(450);
+            
+            // Push active configuration state
+            // Crucial fix: Ensure enough delay between each config parameter so the hardware buffer doesn't overwrite
+            await sendCommand(`${intensity}\n`, false);
+            await delay(300); 
+            await sendCommand(`${side}\n`, false);
+            await delay(300); 
+            await sendCommand(`${led}\n`, false);
+            await delay(300);
+
+            isSessionActive = true;
+            startTimer();
+        } catch (e) {
+            console.error("Session Command Error:", e);
+            showToast("Failed to initiate device session.");
+            isSessionActive = false;
+        } finally {
+            isSequenceRunning = false;
+            updateUI();
+        }
+    }
+
+    async function stopSession() {
+        isSequenceRunning = true;
+        updateUI(); 
+        stopTimer();
+        
+        try {
+            // Terminate device activity
+            await sendCommand('+\n', true);
+            await delay(100);
+            await sendCommand('-\n', true);
+            await delay(100);
+            await sendCommand('-\n', true);
+            isSessionActive = false;
+        } catch (e) {
+            console.error("Stop Sequence Error:", e);
+            showToast("Failed to stop device smoothly.");
+        } finally {
+            isSequenceRunning = false;
+            updateUI();
+        }
+    }
+
+    /**
+     * Runtime User Configurations
+     */
+    async function changeIntensity(delta) {
+        if (isSequenceRunning) return;
+
+        let newIntensity = intensity + delta;
+        // Limit clamped between 1 and 9 per device protocol
+        if (newIntensity < 1) newIntensity = 1;
+        if (newIntensity > 9) newIntensity = 9; 
+        
+        if (newIntensity !== intensity) {
+            intensity = newIntensity;
+            document.getElementById('intensityValue').innerText = intensity;
+            if (isSessionActive) {
+                await sendCommand(`${intensity}\n`, false); 
+            }
+        }
+    }
+
+    async function setSide(newSide, element) {
+        if (isSequenceRunning) return;
+        side = newSide;
+        
+        document.querySelectorAll('.side-btn').forEach(btn => btn.classList.remove('active'));
+        if (element) element.classList.add('active');
+        
+        if (isSessionActive) {
+            await sendCommand(`${side}\n`, false);
+        }
+    }
+
+    async function setLed(newLed, element) {
+        if (isSequenceRunning) return;
+        led = newLed;
+        
+        document.querySelectorAll('.led-btn').forEach(btn => btn.classList.remove('active'));
+        if (element) element.classList.add('active');
+        
+        if (isSessionActive) {
+            await sendCommand(`${led}\n`, false);
+        }
+    }
+
+    /**
+     * Timing & Presentation Management
+     */
+    function selectPreset(minutes, element, presetName) {
+        timeLeft = minutes * 60;
+        
+        if (isSessionActive) {
+            sessionEndTime = Date.now() + (timeLeft * 1000);
+        }
+        
+        updateTimerDisplay();
+        
+        if (element) {
+            document.querySelectorAll('.preset-btn').forEach(btn => btn.classList.remove('active'));
+            element.classList.add('active');
+        }
+
+        // Protocol specification designates sleep functions with default dimmed lighting
+        if (presetName === 'Sleep') {
+            setLed('E', document.querySelectorAll('.led-btn')[0]);
+        } else if (presetName) {
+            setLed('F', document.querySelectorAll('.led-btn')[1]);
+        }
+    }
+
+    function changeTime(deltaSeconds) {
+        document.querySelectorAll('.preset-btn').forEach(btn => btn.classList.remove('active'));
+        
+        timeLeft += deltaSeconds;
+        
+        if (timeLeft < 0) {
+            timeLeft = 0;
+        }
+        
+        // Capped ceiling execution constraint limit (1 hour)
+        if (timeLeft > 3600) {
+            timeLeft = 3600;
+        }
+        
+        if (isSessionActive) {
+            sessionEndTime += (deltaSeconds * 1000);
+            
+            if (sessionEndTime < Date.now()) {
+                sessionEndTime = Date.now();
+                timeLeft = 0;
+            }
+        }
+        
+        updateTimerDisplay();
+    }
+
+    function startTimer() {
+        if (sessionTimerInterval) clearInterval(sessionTimerInterval);
+        sessionEndTime = Date.now() + (timeLeft * 1000);
+        
+        sessionTimerInterval = setInterval(() => {
+            let now = Date.now();
+            timeLeft = Math.max(0, Math.round((sessionEndTime - now) / 1000));
+            updateTimerDisplay();
+            
+            if (timeLeft <= 0) {
+                stopSession();
+            }
+        }, 500); 
+    }
+
+    function stopTimer() {
+        if (sessionTimerInterval) clearInterval(sessionTimerInterval);
+    }
+
+    function updateTimerDisplay() {
+        let m = Math.floor(timeLeft / 60);
+        let s = timeLeft % 60;
+        
+        document.getElementById('timerMins').innerText = m.toString().padStart(2, '0');
+        document.getElementById('timerSecs').innerText = s.toString().padStart(2, '0');
+    }
+
+    /**
+     * UI Element Lifecycle Rendering
+     */
+    function updateUI() {
+        const connectBtn = document.getElementById('connectBtn');
+        const statusDot = document.getElementById('statusDot');
+        const statusText = document.getElementById('statusText');
+        const controlsPanel = document.getElementById('controlsPanel');
+        const startStopBtn = document.getElementById('startStopBtn');
+
+        if (isConnected) {
+            connectBtn.innerText = "Disconnect Device";
+            connectBtn.className = "btn btn-secondary";
+            connectBtn.disabled = false; 
+            statusDot.classList.add('connected');
+            statusText.innerText = "Connected";
+            controlsPanel.classList.remove('hidden');
+
+            startStopBtn.disabled = isSequenceRunning;
+            if (isSessionActive) {
+                startStopBtn.innerText = "Stop Session";
+                startStopBtn.className = "btn btn-danger btn-large";
+            } else {
+                startStopBtn.innerText = "Start Session";
+                startStopBtn.className = "btn btn-primary btn-large";
+            }
+        } else {
+            connectBtn.innerText = isConnecting ? "Connecting..." : "Connect Device";
+            connectBtn.className = "btn btn-primary";
+            connectBtn.disabled = isConnecting;
+            statusDot.classList.remove('connected');
+            statusText.innerText = "Disconnected";
+            controlsPanel.classList.add('hidden');
+        }
+    }
+
+    function resetDeviceStateUI() {
+        const batteryEl = document.getElementById('batteryStatus');
+        batteryEl.innerText = "--%";
+        batteryEl.className = 'info-value';
+
+        const chargingEl = document.getElementById('chargingStatus');
+        chargingEl.innerText = "Unknown";
+        chargingEl.className = 'info-value';
+
+        const fwEl = document.getElementById('fwInfo');
+        fwEl.innerText = "--";
+        fwEl.className = 'info-value';
+    }
+
+    function showToast(message, duration = 3000) {
+        const toast = document.getElementById('toast');
+        toast.innerText = message;
+        toast.classList.remove('hidden');
+        
+        if (toastTimeout) clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => {
+            toast.classList.add('hidden');
+        }, duration);
+    }
+</script>
+</body>
+</html>
